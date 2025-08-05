@@ -1,0 +1,29 @@
+_format_version: "3.0"
+
+services:
+- name: local-llm-service
+  url: http://localhost:8080
+
+routes:
+- name: ai-proxy-route
+  service: local-llm-service
+  paths:
+  - /v1/chat/completions
+
+plugins:
+- name: ai-proxy
+  route: ai-proxy-route
+  config:
+    route_type: llm/v1/chat
+    model:
+      provider: openai
+      name: llama
+      options:
+        upstream_url: http://localhost:8080/v1/chat/completions
+    logging:
+      log_payloads: true
+- name: file-log
+  route: ai-proxy-route
+  config:
+    path: /tmp/kong-requests.log
+    reopen: true

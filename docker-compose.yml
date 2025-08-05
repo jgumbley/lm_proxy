@@ -1,9 +1,8 @@
-version: '3.8'
-
 services:
   kong:
     image: kong:latest
     network_mode: host
+    user: "${UID:-1000}:${GID:-1000}"
     environment:
       KONG_DATABASE: "off"
       KONG_DECLARATIVE_CONFIG: /kong/kong.yml
@@ -13,6 +12,7 @@ services:
       KONG_ADMIN_ERROR_LOG: /dev/stderr
       KONG_ADMIN_LISTEN: 0.0.0.0:8001
       KONG_PROXY_LISTEN: 0.0.0.0:27000
+      KONG_PREFIX: /tmp/kong
     volumes:
       - ./kong.yml:/kong/kong.yml:ro
       - ./logs:/tmp:rw

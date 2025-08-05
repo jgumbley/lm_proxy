@@ -2,7 +2,7 @@ _format_version: "3.0"
 
 services:
 - name: local-llm-service
-  url: http://localhost:8080
+  url: http://host.docker.internal:8080
 
 routes:
 - name: ai-proxy-route
@@ -19,7 +19,7 @@ plugins:
       provider: openai
       name: llama
       options:
-        upstream_url: http://localhost:8080/v1/chat/completions
+        upstream_url: http://host.docker.internal:8080/v1/chat/completions
     logging:
       log_payloads: true
 - name: file-log

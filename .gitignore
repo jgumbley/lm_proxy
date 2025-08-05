@@ -1,3 +1,4 @@
 logs/kong/logs
 logs/kong/pids
 logs/kong.log
+logs

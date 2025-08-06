@@ -13,10 +13,12 @@ status:
 logs:
 	@docker-compose logs -f
 
-test:
-	@curl -i http://localhost:27000/v1/chat/completions \
-		-H "Content-Type: application/json" \
-		-d '{"model":"llama","messages":[{"role":"user","content":"Hello from Kong!"}]}'
+test: .venv/
+	uv run pytest -v
+
+.venv/: requirements.txt
+	uv venv
+	uv pip install -r requirements.txt
 
 capture:
 	@echo "Testing API through Kong..."

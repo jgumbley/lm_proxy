@@ -2,3 +2,4 @@ logs/kong/logs
 logs/kong/pids
 logs/kong.log
 logs
+__pycache__

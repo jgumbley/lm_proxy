@@ -1,0 +1,14 @@
+{
+  "name": "kong-logger",
+  "version": "1.0.0",
+  "description": "Full payload logger for Kong LLM traffic",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2",
+    "minio": "^7.1.3",
+    "uuid": "^9.0.1"
+  }
+}

@@ -17,4 +17,33 @@ services:
       KONG_PROXY_LISTEN: 0.0.0.0:8000
     volumes:
       - ./kong.yml:/kong/kong.yml:ro
+    depends_on:
+      - logger
+
+  logger:
+    build: ./worker
+    ports:
+      - "3000:3000"
+    environment:
+      - MINIO_ENDPOINT=minio:9000
+      - MINIO_ACCESS_KEY=minioadmin
+      - MINIO_SECRET_KEY=minioadmin
+      - MINIO_BUCKET=llm-logs
+    depends_on:
+      - minio
+
+  minio:
+    image: minio/minio:latest
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    volumes:
+      - minio_data:/data
+    command: server /data --console-address ":9001"
+
+volumes:
+  minio_data:
 

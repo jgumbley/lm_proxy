@@ -27,3 +27,12 @@ plugins:
   config:
     path: /tmp/kong-requests.log
     reopen: true
+- name: http-log
+  route: ai-proxy-route
+  config:
+    http_endpoint: http://logger:3000/log
+    method: POST
+    content_type: application/json
+    timeout: 10000
+    keepalive: 60000
+    flush_timeout: 2

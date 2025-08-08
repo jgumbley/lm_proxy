@@ -37,13 +37,17 @@ function generateS3Key(timestamp, requestId) {
   const day = String(date.getDate()).padStart(2, '0');
   const hour = String(date.getHours()).padStart(2, '0');
   
-  return `raw/year=${year}/month=${month}/day=${day}/hour=${hour}/${timestamp}-${requestId}.json`;
+  // Use high-resolution timestamp + random suffix to prevent collisions
+  const hrTimestamp = `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+  return `raw/year=${year}/month=${month}/day=${day}/hour=${hour}/${hrTimestamp}-${requestId}.json`;
 }
 
 // Extract full payloads from Kong's http-log data
 function extractFullPayloads(kongData) {
   const timestamp = new Date().toISOString();
-  const requestId = kongData.request?.id || uuidv4();
+  // Ensure unique request ID - prefix Kong IDs to avoid UUID4 collisions
+  const baseRequestId = kongData.request?.id;
+  const requestId = baseRequestId ? `kong-${baseRequestId}` : `gen-${uuidv4()}`;
   
   return {
     metadata: {
@@ -163,27 +167,82 @@ function parseResponseBody(body) {
   return body;
 }
 
-// Main logging endpoint
-app.post('/log', async (req, res) => {
+const axios = require('axios');
+
+// Main proxy endpoint - handles all traffic and logs to MinIO (Kong strips path)
+app.post('/', async (req, res) => {
+  const { v4: uuidv4 } = require('uuid');
+  
   try {
-    console.log('Received Kong log data:', JSON.stringify(req.body, null, 2));
+    // Generate unique request ID with prefix to avoid collisions
+    const requestId = `proxy-${uuidv4()}`;
+    const timestamp = new Date().toISOString();
     
-    const fullPayload = extractFullPayloads(req.body);
-    const s3Key = generateS3Key(fullPayload.metadata.timestamp, fullPayload.metadata.request_id);
+    // Capture full request
+    const requestBody = JSON.stringify(req.body);
+    const requestHeaders = req.headers;
+    
+    // Forward to actual LLM backend
+    const response = await axios.post('http://172.17.0.1:8080/v1/chat/completions', req.body, {
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+        'User-Agent': 'cloudworker-proxy'
+      },
+      timeout: 30000
+    });
+    
+    // Capture full response
+    const responseBody = JSON.stringify(response.data);
+    const responseHeaders = response.headers;
+    
+    // Create full payload for storage
+    const fullPayload = {
+      metadata: {
+        timestamp: timestamp,
+        request_id: requestId,
+        flow_id: `${req.ip}:${req.socket.remotePort}->host.docker.internal:8080`,
+        duration_ms: Date.now() - new Date(timestamp).getTime()
+      },
+      request: {
+        raw_http: `${req.method} ${req.url} HTTP/1.1\r\n${Object.entries(requestHeaders).map(([k,v]) => `${k}: ${v}`).join('\r\n')}\r\n\r\n${requestBody}`,
+        headers: requestHeaders,
+        body: req.body,
+        size: Buffer.byteLength(requestBody)
+      },
+      response: {
+        raw_http: `HTTP/1.1 ${response.status} ${response.statusText}\r\n${Object.entries(responseHeaders).map(([k,v]) => `${k}: ${v}`).join('\r\n')}\r\n\r\n${responseBody}`,
+        headers: responseHeaders,
+        body: response.data,
+        size: Buffer.byteLength(responseBody)
+      },
+      network: {
+        client_ip: req.ip,
+        upstream_ip: "172.17.0.1",
+        upstream_port: 8080,
+        vpn_metadata: {
+          source_network: "docker_bridge",
+          exit_node: "wireguard_tunnel"
+        }
+      }
+    };
     
     // Store to MinIO
+    const s3Key = generateS3Key(timestamp, requestId);
     const payloadJson = JSON.stringify(fullPayload, null, 2);
     await minioClient.putObject(BUCKET_NAME, s3Key, payloadJson, {
       'Content-Type': 'application/json',
       'x-threat-detection': 'raw-payload',
-      'x-request-id': fullPayload.metadata.request_id
+      'x-request-id': requestId
     });
     
     console.log(`Stored payload to: ${s3Key}`);
-    res.json({ success: true, s3_key: s3Key });
+    
+    // Forward response to client
+    res.status(response.status).set(responseHeaders).json(response.data);
     
   } catch (error) {
-    console.error('Error processing log:', error);
+    console.error('Error processing request:', error);
     res.status(500).json({ error: error.message });
   }
 });

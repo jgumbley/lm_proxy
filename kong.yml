@@ -2,7 +2,7 @@ _format_version: "3.0"
 
 services:
 - name: local-llm-service
-  url: http://host.docker.internal:8080
+  url: http://logger:3000
 
 routes:
 - name: ai-proxy-route
@@ -11,28 +11,20 @@ routes:
   - /v1/chat/completions
 
 plugins:
-- name: ai-proxy
-  route: ai-proxy-route
-  config:
-    route_type: llm/v1/chat
-    model:
-      provider: openai
-      name: llama
-      options:
-        upstream_url: http://host.docker.internal:8080/v1/chat/completions
-    logging:
-      log_payloads: true
+# Commented out ai-proxy plugin - cloudworker now handles proxying and logging
+# - name: ai-proxy
+#   route: ai-proxy-route
+#   config:
+#     route_type: llm/v1/chat
+#     model:
+#       provider: openai
+#       name: llama
+#       options:
+#         upstream_url: http://host.docker.internal:8080/v1/chat/completions
+#     logging:
+#       log_payloads: true
 - name: file-log
   route: ai-proxy-route
   config:
     path: /tmp/kong-requests.log
     reopen: true
-- name: http-log
-  route: ai-proxy-route
-  config:
-    http_endpoint: http://logger:3000/log
-    method: POST
-    content_type: application/json
-    timeout: 10000
-    keepalive: 60000
-    flush_timeout: 2

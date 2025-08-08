@@ -39,7 +39,7 @@ def send_chat_request():
     headers = {'Content-Type': 'application/json'}
     payload = {
         "model": "llama",
-        "messages": [{"role": "user", "content": "Hello from BDD test!"}]
+        "messages": [{"role": "user", "content": "Hello from BDD test"}]
     }
     
     # Clear any existing log files

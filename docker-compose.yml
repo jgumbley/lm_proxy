@@ -24,6 +24,8 @@ services:
     build: ./worker
     ports:
       - "3000:3000"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     environment:
       - MINIO_ENDPOINT=minio:9000
       - MINIO_ACCESS_KEY=minioadmin
@@ -43,6 +45,20 @@ services:
     volumes:
       - minio_data:/data
     command: server /data --console-address ":9001"
+
+  s3viewer:
+    image: quay.io/minio/minio:latest
+    ports:
+      - "9002:9000"
+    environment:
+      MINIO_ROOT_USER: viewer
+      MINIO_ROOT_PASSWORD: viewer123
+      MINIO_BROWSER_REDIRECT_URL: http://localhost:9002
+    volumes:
+      - minio_data:/data:ro
+    command: server /data --console-address ":9000"
+    depends_on:
+      - minio
 
 volumes:
   minio_data:

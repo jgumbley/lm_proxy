@@ -172,6 +172,44 @@ def upload_summary_to_minio(client, response_id):
         print(f"Error uploading to MinIO: {e}", file=sys.stderr)
         return False
 
+def get_latest_summary(client):
+    """Get and display the most recent summary"""
+    try:
+        # List all summary files
+        objects = list(client.list_objects('llm-logs', prefix='summaries/', recursive=True))
+        
+        if not objects:
+            print("No summary files found")
+            return False
+        
+        # Sort by last modified time, most recent first
+        latest_summary = max(objects, key=lambda x: x.last_modified)
+        
+        print(f"Most recent summary: {latest_summary.object_name}")
+        print(f"Size: {latest_summary.size} bytes")
+        print(f"Last modified: {latest_summary.last_modified}")
+        print("=" * 60)
+        
+        # Get and display the content
+        response = client.get_object('llm-logs', latest_summary.object_name)
+        content = response.read().decode('utf-8')
+        
+        # Try to format as JSON if possible
+        try:
+            import json
+            parsed = json.loads(content)
+            print(json.dumps(parsed, indent=2))
+        except json.JSONDecodeError:
+            # If not JSON, display as-is
+            print(content)
+        
+        response.close()
+        return True
+        
+    except Exception as err:
+        print(f"Error getting latest summary: {err}")
+        return False
+
 def main():
     """Main function"""
     try:
@@ -179,6 +217,12 @@ def main():
         
         # Test connection
         client.list_buckets()
+        
+        # Check if we should get the latest summary
+        if '--get-latest-summary' in sys.argv:
+            if not get_latest_summary(client):
+                sys.exit(1)
+            return
         
         # Check if we should generate and upload a summary
         if '--summary' in sys.argv:

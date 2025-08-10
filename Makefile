@@ -57,8 +57,11 @@ summary: .venv/
 	@RESPONSE_ID=$(filter-out $@,$(MAKECMDGOALS)); \
 	uv run python minio_watch.py --summary $$RESPONSE_ID
 
+prove: .venv/
+	uv run python minio_watch.py --get-latest-summary
+
 # Dummy targets to prevent make errors for response IDs
 %:
 	@:
 
-.PHONY: up down status logs clean test capture viewer wiretaps wiretap summary
+.PHONY: up down status logs clean test capture viewer wiretaps wiretap summary prove

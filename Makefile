@@ -60,8 +60,11 @@ summary: .venv/
 prove: .venv/
 	uv run python minio_watch.py --get-latest-summary
 
+expansions: .venv/
+	uv run python list_expansions.py
+
 # Dummy targets to prevent make errors for response IDs
 %:
 	@:
 
-.PHONY: up down status logs clean test capture viewer wiretaps wiretap summary prove
+.PHONY: up down status logs clean test capture viewer wiretaps wiretap summary prove expansions
